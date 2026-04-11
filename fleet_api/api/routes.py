@@ -1,16 +1,18 @@
-from flask import jsonify, request, response
+from flask import jsonify, request, Response
 from .. import ServerRecord, MetricsSnapshot
 from . import api_bp
+from .. import poll_server, poll_all 
 
 # /fleet/status - polls ServerRecords table
 # /fleet/servers/1/metrics - polls MetricsSnapshot for server 1
 
 @api_bp.route("/fleet/status", methods=["GET"])
 def status():
-    if ServerRecord.select():
-        return {"status": "ok"}
-    else:
-        return {"status": "down"}, 204
+    # if ServerRecord.select():
+    #     return {"status": "ok"}
+    # else:
+    #     return {"status": "down"}, 204
+    return {"status": "ok"}, 200
     
 @api_bp.route("/fleet/servers", methods=["GET"])
 def list_servers():
@@ -49,16 +51,36 @@ def register_server():
 def get_metric_snapshot(server_id):
     server = ServerRecord.get_or_none(ServerRecord.id == server_id)
     if not server: return {"error":"Server not found"}, 404
-    metrics = MetricsSnapshot.get_or_none(MetricsSnapshot.id == server.id)
-    result = []
+    metrics = MetricsSnapshot.get_or_none(MetricsSnapshot.server == server.id)
+    results = []
     for metric in metrics:
-        result.append(metric.to_dict())
+        results.append(metric.to_dict())
+    sorted_result = sorted(results, key=lambda d: d["timestamp"])
 
-    return jsonify(result)
+    return jsonify(sorted_result)
 
 @api_bp.route("/fleet/servers/<int:server_id>/metrics/latest", methods=["GET"])
-def get_latest_metric():
-    pass
+def get_latest_metric(server_id):
+    server = ServerRecord.get_or_none(ServerRecord.id == server_id)
+    if not server: return {"error":"Server not found"}, 404
+    snapshots = MetricsSnapshot.get_or_none(MetricsSnapshot.server == server.id)
+    if not snapshots: return {"error":"No metrics recorded yet"}, 404
+    most_recent = sorted(snapshots, key=lambda d: d["timestamp"])[0]
+
+    return most_recent
+
+@api_bp.route("/fleet/poll", methods=["POST"])
+def poll_registered_servers():
+    return poll_all()
+
+@api_bp.route("/fleet/servers/<int:id>/poll", methods=["POST"])
+def poll_single(id):
+    server = ServerRecord.get_or_none(ServerRecord.id == id)
+    if not server: return {"error":"Server not found"}, 404
+    result = poll_server(server)
+    return result 
+
+
 
 
     
