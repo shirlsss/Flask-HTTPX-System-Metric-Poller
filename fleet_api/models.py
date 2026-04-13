@@ -28,7 +28,7 @@ class MetricsSnapshot(BaseModel):
     
     id = AutoField()
     server = ForeignKeyField(ServerRecord, backref="snapshots")
-    timestamp = DateTimeField(default=datetime.datetime.now)
+    timestamp = DateTimeField(default=datetime.datetime.now().isoformat())
     cpu_count = IntegerField()
     cpu_percent = FloatField()
     memory_total = BigIntegerField()
@@ -42,7 +42,7 @@ class MetricsSnapshot(BaseModel):
             "id": self.id,
             "server": self.server,
             "server_id": self.server_id,
-            "timestamp": self.timestamp.isoformat(),
+            "timestamp": self.timestamp,
             "cpu_count": self.cpu_count,
             "cpu_percent": self.cpu_percent,
             "memory_total": self.memory_total,

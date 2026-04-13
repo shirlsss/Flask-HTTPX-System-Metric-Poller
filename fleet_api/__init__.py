@@ -19,13 +19,16 @@ def create_app(db_path=None):
         db.connect(reuse_if_open=True)
 
     @app.teardown_appcontext
-    def teardown():
+    def teardown(exc):
         if not db.is_closed():
             db.close()
 
-    db.create_tables([ServerRecord, MetricsSnapshot])
     from .api import api_bp
     app.register_blueprint(api_bp)
+    db.connect(reuse_if_open=True)
+    # db.drop_tables([ServerRecord, MetricsSnapshot], safe=True)
+    db.create_tables([ServerRecord, MetricsSnapshot], safe=True)
+    db.close()
 
     return app
 

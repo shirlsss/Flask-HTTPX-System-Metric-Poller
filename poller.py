@@ -18,18 +18,67 @@ def poll_server(server):
         dict: Result with keys "server_id", "hostname", "status"
     """
     try: 
-        response = httpx.get(f"{server.agent_url}/api/metrics", timeout=5.0)
-        if response:
-            new_snapshot = MetricsSnapshot.create()
-            server.status = "online"
-        else:
-            server.status = "offline"
-        
-        return {"server_id": server.id, "hostname": server.hostname, "status": server.status}
+        to_poll = server.to_dict()
+        agent_url = to_poll["agent_url"]
+        response = httpx.get(f"{agent_url}/api/metrics", timeout=10)
+        response.raise_for_status()
+        server.status = "online"
+        monitor = response.json()
+
+        server_id = server
+        timestamp = monitor["timestamp"]
+        cpu_count = monitor["cpu_count"]
+        cpu_percent = monitor["cpu_percent"]
+        memory_total = monitor["memory"]["total"]
+        memory_used = monitor["memory"]["used"]
+        os_type = monitor["os_type"]
+        os_version = monitor["os_version"]
+
+        newSnapshot = MetricsSnapshot.create(
+            server = server_id,
+            timestamp = timestamp,
+            cpu_count = cpu_count,
+            cpu_percent = cpu_percent,
+            memory_total = memory_total,
+            memory_used = memory_used,
+            os_type = os_type,
+            os_version = os_version
+        )
+        newSnapshot.save()
+        server.save()
+        return {
+            "server_id": server.id, 
+            "hostname": server.hostname, 
+            "status": server.status
+            }
+    
     except httpx.RequestError as exc:
         print(f"    x {server.hostname} - {exc}")
+        server.status = "offline"
+        server.save()
+        return {
+            "server_id": server.id, 
+            "hostname": server.hostname, 
+            "status": server.status
+            }
+        
+    except httpx.ConnectError as exc:
+        server.status = "offline"
+        server.save()
+        return {
+            "server_id": server.id, 
+            "hostname": server.hostname, 
+            "status": server.status
+            }
     except Exception as exc:
         print(f" x {server.hostname} - {exc}")
+        server.status = "offline"
+        server.save()
+        return {
+            "server_id": server.id, 
+            "hostname": server.hostname, 
+            "status": server.status
+            }
 
 def poll_all():
     """Poll all registered servers
@@ -37,22 +86,25 @@ def poll_all():
     Returns:
         dict: summary with keys "polled", "online", "offline", "results"
     """
-    server_records = ServerRecord.get_or_none()
+    server_records = ServerRecord.select()
+    summary = {
+        "polled": 0,
+        "online": 0,
+        "offline": 0,
+        "results": []
+    }
     if not server_records:
-        result = {"polled": 0, "online": 0, "offline": 0, "results": 0}
+        return summary
     else:
-        polled = 0
-        online = 0
-        offline = 0
-        results = []
         for server in server_records:
-            poll = poll_server(server)
-            polled += 1
-            results.append(poll)
-            if poll.status == "offline":
-                offline += 1
-            else: online += 1
-    return {"polled": polled, "online": online, "offline": offline, "results": results}
+            poll_one = poll_server(server)
+            summary["polled"] += 1
+            if poll_one["status"] == "online":
+                summary["online"] += 1
+                summary["results"].append(poll_one)
+            else:
+                summary["offline"] += 1
+    return summary
 
 
 def main():
