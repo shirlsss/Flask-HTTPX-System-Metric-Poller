@@ -40,7 +40,7 @@ class MetricsSnapshot(BaseModel):
         """Convert MetricsSnapshot to Python dict for Flask autoserialization"""
         return {
             "id": self.id,
-            "server": self.server,
+            "server": self.server.to_dict(),
             "server_id": self.server_id,
             "timestamp": self.timestamp,
             "cpu_count": self.cpu_count,

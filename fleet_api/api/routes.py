@@ -45,7 +45,7 @@ def register_server():
     elif not agent_url:
         return {"error": "Missing required field: agent_url"}, 400
     
-    server = ServerRecord.create(
+    server = ServerRecord.create(   
         hostname = hostname,
         agent_url = agent_url
     )
@@ -57,20 +57,27 @@ def get_metric_snapshot(server_id):
     server = ServerRecord.get_or_none(ServerRecord.id == server_id)
     if server == None:
         return {"error": "Server not found"}, 404
-    all_snaps = MetricsSnapshot.select().where(MetricsSnapshot.server == server_id)
+    all_snaps = MetricsSnapshot.select().where(MetricsSnapshot.server == server_id).order_by(MetricsSnapshot.timestamp)
     sorted_snaps = []
     for snap in all_snaps:
         snap = snap.to_dict()
         sorted_snaps.append(snap)
-    return sorted_snaps
+    return jsonify(sorted_snaps)
 
 @api_bp.route("/fleet/servers/<int:server_id>/metrics/latest", methods=["GET"])
 def get_latest_metric(server_id):
-    snaps = get_metric_snapshot(server_id)
-    if len(snaps) == 0:
-        return {"error":"No metrics recorded yet"}, 404
-    else:
-        return jsonify(snaps[0])
+    server = ServerRecord.get_or_none(ServerRecord.id == server_id)
+    if server == None:
+        return {"error": "Server not found"}, 404
+    all_snaps = MetricsSnapshot.select().where(MetricsSnapshot.server == server_id).order_by(MetricsSnapshot.timestamp)
+    sorted_snaps = []
+    for snap in all_snaps:
+        snap = snap.to_dict()
+        sorted_snaps.append(snap)
+    if len(sorted_snaps) == 0:
+        return {"error": "No metrics recorded yet"}, 404
+    else: 
+        return jsonify(sorted_snaps[0])
 
 @api_bp.route("/fleet/poll", methods=["POST"])
 def poll_registered_servers():

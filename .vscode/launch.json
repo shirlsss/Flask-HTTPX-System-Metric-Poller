@@ -24,6 +24,15 @@
       "request": "launch",
       "program": "${workspaceFolder}/run_agent.py",
       "console": "integratedTerminal"
+    },
+    {
+      // Runs: python -m flask --app run_server run --debug --port 5001
+      "name": "Fleet Server (port 5001)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "flask",
+      "args": ["--app", "run_server", "run", "--debug", "--port", "5001"],
+      "console": "integratedTerminal"
     }
   ]
 }
